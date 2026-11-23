@@ -98,7 +98,7 @@ function LotModal({ currentItem, allItems, venduAtDate, onClose, onConfirm }) {
     : available;
 
   const lotItems = [currentItem, ...available.filter(i => selected.has(i.id))];
-  const total = parseFloat(totalPrice) || 0;
+  const total = parseFloat(String(totalPrice).replace(",", ".")) || 0;
   const sumAffiche = lotItems.reduce((s, i) => s + (parseFloat(i.prixAffiche) || 0), 0);
 
   const getPrix = (item) => {
