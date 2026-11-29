@@ -348,13 +348,14 @@ function PeriodBarChart({ items, getValue, color, gradientTop, emptyColor, title
             const key = s.start || s.day || i;
             return (
               <div key={key} style={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center", height: "100%", justifyContent: "flex-end", gap: 4, minWidth: 0 }}>
-                <span style={{ height: 17 }} />
+                {v > 0
+                  ? <span style={{ height: 17, lineHeight: "17px", fontFamily: F.title, fontWeight: 800, fontSize: best ? 11 : 10, color, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", maxWidth: "100%", textAlign: "center", display: "block" }}>
+                      {v >= 1000 ? `${(v / 1000).toFixed(1)}k€` : `${v.toFixed(0)}€`}
+                    </span>
+                  : <span style={{ height: 17 }} />}
                 {v > 0
                   ? <div style={{ width: "100%", height: h, borderRadius: 6, background: `linear-gradient(180deg,${gradientTop},${color})`, boxShadow: best ? `0 6px 14px ${color}44` : "none" }} />
                   : <div style={{ width: "100%", height: 4, borderRadius: 4, background: emptyColor }} />}
-                {v > 0
-                  ? <span style={{ fontFamily: F.title, fontWeight: 800, fontSize: best ? 11 : 10, color, whiteSpace: "nowrap" }}>{v.toFixed(0)}€</span>
-                  : <span style={{ fontFamily: F.body, fontWeight: 600, fontSize: 10, color: C.muted3 }}>–</span>}
                 <span style={{ fontFamily: F.body, fontWeight: best ? 700 : 600, fontSize: 9, color: best ? C.ink : C.muted2, visibility: showLabel ? "visible" : "hidden", whiteSpace: "nowrap" }}>
                   {getAxisLabel(s)}
                 </span>
