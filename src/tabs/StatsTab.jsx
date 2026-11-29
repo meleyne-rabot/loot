@@ -134,10 +134,10 @@ function buildWeeklyActivity(items, numWeeks = 13) {
   return slots;
 }
 
-function buildMonthlyActivity(items, numMonths = 12) {
+function buildMonthlyActivity(items, numMonths = 6, monthOffset = 0) {
   const today = new Date();
   const slots = Array.from({ length: numMonths }, (_, i) => {
-    const d = new Date(today.getFullYear(), today.getMonth() - (numMonths - 1 - i), 1);
+    const d = new Date(today.getFullYear(), today.getMonth() - monthOffset * numMonths - (numMonths - 1 - i), 1);
     const end = new Date(d.getFullYear(), d.getMonth() + 1, 0, 23, 59, 59, 999);
     return {
       label: d.toLocaleDateString("fr-FR", { month: "short" }).replace(".", ""),
@@ -158,9 +158,9 @@ function buildMonthlyActivity(items, numMonths = 12) {
   return slots;
 }
 
-function buildSlots(items, period) {
+function buildSlots(items, period, monthOffset = 0) {
   if (period.type === "week") return buildWeeklyActivity(items, period.count);
-  if (period.type === "month") return buildMonthlyActivity(items, period.count);
+  if (period.type === "month") return buildMonthlyActivity(items, period.count, monthOffset);
   return buildDailyActivity(items, period.count);
 }
 
@@ -195,7 +195,7 @@ const VIOLET = '#6C63F0', VIOLET_DK = '#4A42C7';
 const PERIODS = [
   { label: "7 j",     type: "day",   count: 7  },
   { label: "Semaine", type: "week",  count: 13 },
-  { label: "Mois",    type: "month", count: 12 },
+  { label: "Mois",    type: "month", count: 6  },
 ];
 
 function buildDailyExpenses(items, days = 7, weekOffset = 0) {
@@ -232,10 +232,10 @@ function buildWeeklyExpenses(items, numWeeks = 13) {
   return slots;
 }
 
-function buildMonthlyExpenses(items, numMonths = 12) {
+function buildMonthlyExpenses(items, numMonths = 6, monthOffset = 0) {
   const today = new Date();
   const slots = Array.from({ length: numMonths }, (_, i) => {
-    const d = new Date(today.getFullYear(), today.getMonth() - (numMonths - 1 - i), 1);
+    const d = new Date(today.getFullYear(), today.getMonth() - monthOffset * numMonths - (numMonths - 1 - i), 1);
     const end = new Date(d.getFullYear(), d.getMonth() + 1, 0, 23, 59, 59, 999);
     return { label: d.toLocaleDateString("fr-FR", { month: "short" }).replace(".", ""), start: d.toISOString().slice(0, 10), end: end.toISOString().slice(0, 10), depenses: 0 };
   });
@@ -246,15 +246,15 @@ function buildMonthlyExpenses(items, numMonths = 12) {
   return slots;
 }
 
-function buildExpensesSlots(items, period, weekOffset = 0) {
+function buildExpensesSlots(items, period, weekOffset = 0, monthOffset = 0) {
   if (period.type === "week") return buildWeeklyExpenses(items, period.count);
-  if (period.type === "month") return buildMonthlyExpenses(items, period.count);
+  if (period.type === "month") return buildMonthlyExpenses(items, period.count, monthOffset);
   return buildDailyExpenses(items, period.count, weekOffset);
 }
 
 const AMBER = "#E0912F", AMBER_DK = "#B0651B";
 
-function buildStockSlots(items, period, weekOffset = 0) {
+function buildStockSlots(items, period, weekOffset = 0, monthOffset = 0) {
   // Même structure que buildExpensesSlots mais accumule prixAffiche (valeur stock ajouté)
   if (period.type === "week") {
     const slots = buildWeeklyExpenses(items, period.count).map(s => ({ ...s, valeur: 0 }));
@@ -265,7 +265,7 @@ function buildStockSlots(items, period, weekOffset = 0) {
     return slots;
   }
   if (period.type === "month") {
-    const slots = buildMonthlyExpenses(items, period.count).map(s => ({ ...s, valeur: 0 }));
+    const slots = buildMonthlyExpenses(items, period.count, monthOffset).map(s => ({ ...s, valeur: 0 }));
     for (const it of items) {
       const d = (it.createdAt || "").slice(0, 10);
       if (d) { const sl = slots.find(s => d >= s.start && d <= s.end); if (sl) sl.valeur += parseFloat(it.prixAffiche) || 0; }
@@ -284,14 +284,16 @@ function buildStockSlots(items, period, weekOffset = 0) {
 function PeriodBarChart({ items, getValue, color, gradientTop, emptyColor, title, totalLabel }) {
   const [periodIdx, setPeriodIdx] = useState(0);
   const [weekOffset, setWeekOffset] = useState(0);
+  const [monthOffset, setMonthOffset] = useState(0);
   const touchStartX = useRef(null);
 
   const period = PERIODS[periodIdx];
   const is7j = period.type === "day";
+  const isMonth = period.type === "month";
   const currentWeekNum = is7j ? isoWeek(new Date(Date.now() - weekOffset * 7 * 86400000)) : null;
   const slots = getValue === "depenses"
-    ? buildExpensesSlots(items, period, weekOffset)
-    : buildStockSlots(items, period, weekOffset);
+    ? buildExpensesSlots(items, period, weekOffset, monthOffset)
+    : buildStockSlots(items, period, weekOffset, monthOffset);
   const field = getValue === "depenses" ? "depenses" : "valeur";
 
   const H = 120;
@@ -310,14 +312,14 @@ function PeriodBarChart({ items, getValue, color, gradientTop, emptyColor, title
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 2 }}>
         <span className="psection-label">{title} · {period.label}{is7j ? ` · S${currentWeekNum}` : ""}</span>
         <div style={{ display: "flex", gap: 4 }}>
-          {is7j && (
+          {(is7j || isMonth) && (
             <>
-              <button onClick={() => setWeekOffset(o => o + 1)} style={{ padding: "3px 8px", borderRadius: 20, border: `1.5px solid ${C.border}`, background: "#fff", color: C.muted2, fontSize: 12, cursor: "pointer" }}>‹</button>
-              <button onClick={() => setWeekOffset(o => Math.max(0, o - 1))} disabled={weekOffset === 0} style={{ padding: "3px 8px", borderRadius: 20, border: `1.5px solid ${weekOffset === 0 ? C.divider : C.border}`, background: "#fff", color: weekOffset === 0 ? C.divider : C.muted2, fontSize: 12, cursor: weekOffset === 0 ? "default" : "pointer" }}>›</button>
+              <button onClick={() => is7j ? setWeekOffset(o => o + 1) : setMonthOffset(o => o + 1)} style={{ padding: "3px 8px", borderRadius: 20, border: `1.5px solid ${C.border}`, background: "#fff", color: C.muted2, fontSize: 12, cursor: "pointer" }}>‹</button>
+              <button onClick={() => is7j ? setWeekOffset(o => Math.max(0, o - 1)) : setMonthOffset(o => Math.max(0, o - 1))} disabled={is7j ? weekOffset === 0 : monthOffset === 0} style={{ padding: "3px 8px", borderRadius: 20, border: `1.5px solid ${(is7j ? weekOffset : monthOffset) === 0 ? C.divider : C.border}`, background: "#fff", color: (is7j ? weekOffset : monthOffset) === 0 ? C.divider : C.muted2, fontSize: 12, cursor: (is7j ? weekOffset : monthOffset) === 0 ? "default" : "pointer" }}>›</button>
             </>
           )}
           {PERIODS.map((p, i) => (
-            <button key={p.label} onClick={() => { setPeriodIdx(i); setWeekOffset(0); }} style={{
+            <button key={p.label} onClick={() => { setPeriodIdx(i); setWeekOffset(0); setMonthOffset(0); }} style={{
               padding: "3px 9px", borderRadius: 20, border: "1.5px solid",
               borderColor: i === periodIdx ? C.ink : C.border,
               background: i === periodIdx ? C.ink : "#fff",
@@ -334,9 +336,12 @@ function PeriodBarChart({ items, getValue, color, gradientTop, emptyColor, title
       <div style={{ overflow: "hidden" }}
         onTouchStart={e => { touchStartX.current = e.touches[0].clientX; }}
         onTouchEnd={e => {
-          if (touchStartX.current === null || !is7j) return;
+          if (touchStartX.current === null) return;
           const dx = e.changedTouches[0].clientX - touchStartX.current;
-          if (Math.abs(dx) > 40) { if (dx < 0) setWeekOffset(o => o + 1); else if (weekOffset > 0) setWeekOffset(o => o - 1); }
+          if (Math.abs(dx) > 40) {
+            if (is7j) { if (dx < 0) setWeekOffset(o => o + 1); else if (weekOffset > 0) setWeekOffset(o => o - 1); }
+            else if (isMonth) { if (dx < 0) setMonthOffset(o => o + 1); else if (monthOffset > 0) setMonthOffset(o => o - 1); }
+          }
           touchStartX.current = null;
         }}>
         <div style={{ display: "flex", alignItems: "flex-end", justifyContent: "space-between", gap: barGap, height: H + 44 }}>
@@ -379,18 +384,20 @@ function ActivityChart({ items }) {
 
   const [periodIdx, setPeriodIdx] = useState(0);
   const [weekOffset, setWeekOffset] = useState(0);
+  const [monthOffset, setMonthOffset] = useState(0);
   const touchStartX = useRef(null);
 
   const period = PERIODS[periodIdx];
   const is7j = period.type === "day";
+  const isMonth = period.type === "month";
 
   const slots = is7j
     ? buildDailyActivity(items, 7, weekOffset)
-    : buildSlots(items, period);
+    : buildSlots(items, period, monthOffset);
 
   const currentWeekNum = is7j ? isoWeek(new Date(Date.now() - weekOffset * 7 * 86400000)) : null;
 
-  const handlePeriodChange = (i) => { setPeriodIdx(i); setWeekOffset(0); };
+  const handlePeriodChange = (i) => { setPeriodIdx(i); setWeekOffset(0); setMonthOffset(0); };
 
   const hasAny = slots.some((s) => s.ajouts > 0 || s.ventes > 0 || s.gains > 0);
 
@@ -416,10 +423,10 @@ function ActivityChart({ items }) {
           Gains nets · {period.label}{is7j ? ` · S${currentWeekNum}` : ""}
         </span>
         <div style={{ display: "flex", gap: 4 }}>
-          {is7j && (
+          {(is7j || isMonth) && (
             <>
-              <button onClick={() => setWeekOffset(o => o + 1)} style={{ padding: "3px 8px", borderRadius: 20, border: `1.5px solid ${C.border}`, background: "#fff", color: C.muted2, fontSize: 12, cursor: "pointer" }}>‹</button>
-              <button onClick={() => setWeekOffset(o => Math.max(0, o - 1))} disabled={weekOffset === 0} style={{ padding: "3px 8px", borderRadius: 20, border: `1.5px solid ${weekOffset === 0 ? C.divider : C.border}`, background: "#fff", color: weekOffset === 0 ? C.divider : C.muted2, fontSize: 12, cursor: weekOffset === 0 ? "default" : "pointer" }}>›</button>
+              <button onClick={() => is7j ? setWeekOffset(o => o + 1) : setMonthOffset(o => o + 1)} style={{ padding: "3px 8px", borderRadius: 20, border: `1.5px solid ${C.border}`, background: "#fff", color: C.muted2, fontSize: 12, cursor: "pointer" }}>‹</button>
+              <button onClick={() => is7j ? setWeekOffset(o => Math.max(0, o - 1)) : setMonthOffset(o => Math.max(0, o - 1))} disabled={is7j ? weekOffset === 0 : monthOffset === 0} style={{ padding: "3px 8px", borderRadius: 20, border: `1.5px solid ${(is7j ? weekOffset : monthOffset) === 0 ? C.divider : C.border}`, background: "#fff", color: (is7j ? weekOffset : monthOffset) === 0 ? C.divider : C.muted2, fontSize: 12, cursor: (is7j ? weekOffset : monthOffset) === 0 ? "default" : "pointer" }}>›</button>
             </>
           )}
           {PERIODS.map((p, i) => (
@@ -440,11 +447,11 @@ function ActivityChart({ items }) {
       <div style={{ overflow: "hidden" }}
         onTouchStart={(e) => { touchStartX.current = e.touches[0].clientX; }}
         onTouchEnd={(e) => {
-          if (touchStartX.current === null || !is7j) return;
+          if (touchStartX.current === null) return;
           const dx = e.changedTouches[0].clientX - touchStartX.current;
           if (Math.abs(dx) > 40) {
-            if (dx < 0) setWeekOffset(o => o + 1);
-            else if (weekOffset > 0) setWeekOffset(o => o - 1);
+            if (is7j) { if (dx < 0) setWeekOffset(o => o + 1); else if (weekOffset > 0) setWeekOffset(o => o - 1); }
+            else if (isMonth) { if (dx < 0) setMonthOffset(o => o + 1); else if (monthOffset > 0) setMonthOffset(o => o - 1); }
           }
           touchStartX.current = null;
         }}>
@@ -469,7 +476,7 @@ function ActivityChart({ items }) {
                 {/* valeur */}
                 {s.gains > 0
                   ? <span style={{ fontFamily: F.title, fontWeight: 800, fontSize: best ? 11 : 10, color: VIOLET_DK, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", maxWidth: "100%", display: "block", textAlign: "center" }}>
-                      {s.gains >= 1000 && !best ? `${(s.gains / 1000).toFixed(1)}k€` : `${s.gains.toFixed(0)}€`}
+                      {s.gains >= 1000 ? `${(s.gains / 1000).toFixed(1)}k€` : `${s.gains.toFixed(0)}€`}
                     </span>
                   : <span style={{ fontFamily: F.body, fontWeight: 600, fontSize: 10, color: "#B7B4C4" }}>–</span>}
                 {/* axe */}
