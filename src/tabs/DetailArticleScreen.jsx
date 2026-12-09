@@ -6,6 +6,7 @@ import { useAuth } from "../context/AuthContext";
 import { useToast } from "../context/ToastContext";
 import { callAI } from "../lib/ai";
 import { listMalles } from "../lib/malles";
+import { getItemImage } from "../lib/items";
 import { SourceSelect } from "../components/SourceSelect";
 import { LootSelect } from "../components/LootSelect";
 import { TagSelect } from "../components/TagSelect";
@@ -230,10 +231,18 @@ export function DetailArticleScreen({ item, onBack, onSave, onDelete, allItems =
   const [regenerating, setRegenerating] = useState(false);
   const [regenError, setRegenError] = useState("");
   const [showLot, setShowLot] = useState(false);
+  const [image, setImage] = useState(a.image || null);
 
   useEffect(() => {
     listMalles(user.id).then(setMalles).catch(() => {});
   }, [user.id]);
+
+  // Charge l'image au premier affichage si elle n'est pas déjà dans l'item
+  useEffect(() => {
+    if (!image && a.id) {
+      getItemImage(a.id, user.id).then(img => { if (img) setImage(img); }).catch(() => {});
+    }
+  }, [a.id]);
 
   const isDepotVente = sourceObj?.type === "depot_vente";
   const currentMalle = malles.find(m => m.id === malleId);
@@ -249,15 +258,15 @@ export function DetailArticleScreen({ item, onBack, onSave, onDelete, allItems =
   };
 
   const regenerate = async () => {
-    if (!a.image) return;
+    if (!image) return;
     setRegenerating(true); setRegenError("");
     try {
       let imagePayload;
-      if (a.image.startsWith("data:")) {
-        const [, meta, data] = a.image.match(/^data:([^;]+);base64,(.+)$/) || [];
+      if (image.startsWith("data:")) {
+        const [, meta, data] = image.match(/^data:([^;]+);base64,(.+)$/) || [];
         imagePayload = { data, type: meta || "image/jpeg" };
       } else {
-        imagePayload = { url: a.image };
+        imagePayload = { url: image };
       }
       const r = await callAI([imagePayload], name, user?.user_metadata?.full_name);
       setDesc((r.description_vinted || "") + (r.hashtags?.length ? "\n\n" + r.hashtags.map(h => "#" + h.replace(/^#/, "")).join(" ") : ""));
@@ -313,7 +322,7 @@ export function DetailArticleScreen({ item, onBack, onSave, onDelete, allItems =
         {/* item strip */}
         <div style={{ display: "flex", gap: 11, alignItems: "center", marginBottom: 14 }}>
           <div style={{ width: 56, height: 56, borderRadius: 13, flexShrink: 0,
-            background: a.image ? `center/cover url(${a.image})` : C.photoStripe }} />
+            background: image ? `center/cover url(${image})` : C.photoStripe }} />
           <div style={{ flex: 1, minWidth: 0 }}>
             <div style={{ font: `700 14px/1.25 ${F.title}`, color: C.ink,
               overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
@@ -370,11 +379,11 @@ export function DetailArticleScreen({ item, onBack, onSave, onDelete, allItems =
               <textarea value={desc} onChange={e => setDesc(e.target.value)} rows={6}
                 style={{ width: "100%", border: "none", resize: "vertical", outline: "none",
                   background: "transparent", font: `400 13px/1.6 ${F.body}`, color: "#4A4860" }} />
-              <button onClick={regenerate} disabled={!a.image || regenerating}
+              <button onClick={regenerate} disabled={!image || regenerating}
                 style={{ width: "100%", marginTop: 11, border: `1.5px solid ${C.border}`,
                   background: "#fff", color: C.ink, font: `700 12.5px ${F.body}`, padding: 10,
-                  borderRadius: 11, cursor: !a.image ? "default" : "pointer",
-                  opacity: regenerating || !a.image ? 0.5 : 1,
+                  borderRadius: 11, cursor: !image ? "default" : "pointer",
+                  opacity: regenerating || !image ? 0.5 : 1,
                   display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 6 }}>
                 <ArrowClockwise size={14} />{regenerating ? "Régénération…" : "Régénérer l'annonce"}
               </button>

@@ -463,22 +463,22 @@ function ActivityChart({ items }) {
             const key  = s.start || s.day || i;
             return (
               <div key={key} style={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center", height: "100%", justifyContent: "flex-end", gap: 4, minWidth: 0 }}>
-                {/* badge ventes */}
-                {s.ventes > 0
-                  ? <span style={{ display: "inline-flex", alignItems: "center", gap: 2, fontFamily: F.body, fontWeight: 700, fontSize: 9, color: C.greenDark, background: C.greenTint, padding: "2px 4px", borderRadius: 999, whiteSpace: "nowrap" }}>
-                      {s.ventes}<Tag size={8} weight="fill" />
-                    </span>
-                  : <span style={{ height: 17 }} />}
-                {/* barre */}
-                {s.gains > 0
-                  ? <div style={{ width: "100%", height: h, borderRadius: 6, background: `linear-gradient(180deg, #8983F5, ${VIOLET})`, boxShadow: best ? "0 6px 14px rgba(108,99,240,.28)" : "none" }} />
-                  : <div style={{ width: "100%", height: 4, borderRadius: 4, background: "#EDEBF3" }} />}
-                {/* valeur */}
+                {/* valeur AU-DESSUS de la barre */}
                 {s.gains > 0
                   ? <span style={{ fontFamily: F.title, fontWeight: 800, fontSize: best ? 11 : 10, color: VIOLET_DK, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", maxWidth: "100%", display: "block", textAlign: "center" }}>
                       {s.gains >= 1000 ? `${(s.gains / 1000).toFixed(1)}k€` : `${s.gains.toFixed(0)}€`}
                     </span>
-                  : <span style={{ fontFamily: F.body, fontWeight: 600, fontSize: 10, color: "#B7B4C4" }}>–</span>}
+                  : <span style={{ height: 17 }} />}
+                {/* barre avec count DANS la barre */}
+                {s.gains > 0
+                  ? <div style={{ width: "100%", height: h, borderRadius: 6, background: `linear-gradient(180deg, #8983F5, ${VIOLET})`, boxShadow: best ? "0 6px 14px rgba(108,99,240,.28)" : "none", position: "relative", display: "flex", alignItems: "center", justifyContent: "center" }}>
+                      {s.ventes > 0 && h >= 16 && (
+                        <span style={{ display: "inline-flex", alignItems: "center", gap: 2, fontFamily: F.body, fontWeight: 700, fontSize: 9, color: "#fff", whiteSpace: "nowrap" }}>
+                          {s.ventes}<Tag size={8} weight="fill" />
+                        </span>
+                      )}
+                    </div>
+                  : <div style={{ width: "100%", height: 4, borderRadius: 4, background: "#EDEBF3" }} />}
                 {/* axe */}
                 <span style={{ fontFamily: F.body, fontWeight: best ? 700 : 600, fontSize: 9, color: best ? C.ink : C.muted2, visibility: showLabel ? "visible" : "hidden", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", maxWidth: "100%", display: "block", textAlign: "center" }}>
                   {getAxisLabel(s)}
@@ -559,11 +559,11 @@ function StockValueChart({ items }) {
       </div>
       <div style={{ display: "flex", gap: 14, marginBottom: 14, alignItems: "flex-end" }}>
         <div>
-          <div style={{ fontFamily: F.title, fontWeight: 800, fontSize: 22, color: GREEN_DK, letterSpacing: "-.01em" }}>{Math.round(last.cumValeur)} €</div>
+          <div style={{ fontFamily: F.title, fontWeight: 800, fontSize: 22, color: GREEN_DK, letterSpacing: "-.01em" }}>{last.cumValeur >= 1000 ? `${(last.cumValeur / 1000).toFixed(1)}k€` : `${Math.round(last.cumValeur)} €`}</div>
           <div style={{ fontFamily: F.body, fontWeight: 500, fontSize: 11, color: C.muted2 }}>valeur stock</div>
         </div>
         <div>
-          <div style={{ fontFamily: F.title, fontWeight: 800, fontSize: 17, color: AMBER_DK, letterSpacing: "-.01em" }}>{Math.round(last.cumInvesti)} €</div>
+          <div style={{ fontFamily: F.title, fontWeight: 800, fontSize: 17, color: AMBER_DK, letterSpacing: "-.01em" }}>{last.cumInvesti >= 1000 ? `${(last.cumInvesti / 1000).toFixed(1)}k€` : `${Math.round(last.cumInvesti)} €`}</div>
           <div style={{ fontFamily: F.body, fontWeight: 500, fontSize: 11, color: C.muted2 }}>investi</div>
         </div>
         {ecartPct !== null && (

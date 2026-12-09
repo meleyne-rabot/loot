@@ -222,6 +222,19 @@ function ProfileDrawer({ user, onClose, onOpenAbout, onOpenFaq, onOpenOnboarding
 const ITEMS_CACHE_KEY = "loot:items-cache";
 const ITEMS_CACHE_TS_KEY = "loot:items-cache-ts";
 
+// On exclut les images du cache localStorage pour éviter de dépasser
+// le quota (5-10 Mo) quand le catalogue grossit.
+function stripImages(items) {
+  return items.map(({ image: _img, ...rest }) => rest);
+}
+
+function saveCache(userId, items) {
+  try {
+    localStorage.setItem(ITEMS_CACHE_KEY + ":" + userId, JSON.stringify(stripImages(items)));
+    localStorage.setItem(ITEMS_CACHE_TS_KEY + ":" + userId, String(Date.now()));
+  } catch { /* quota dépassé */ }
+}
+
 export default function App() {
   const { user } = useAuth();
   const { showToast } = useToast();
@@ -253,28 +266,26 @@ export default function App() {
     if (!skipFetch) {
       listItems(user.id).then((data) => {
         setItems(data); setReady(true);
-        try {
-          localStorage.setItem(ITEMS_CACHE_KEY + ":" + user.id, JSON.stringify(data));
-          localStorage.setItem(ITEMS_CACHE_TS_KEY + ":" + user.id, String(Date.now()));
-        } catch { /* quota */ }
+        saveCache(user.id, data);
       });
     }
   }, [user]);
 
   const add = async (item, sourceType, { stayOnPage } = {}) => {
-    const created = await createItem(item, user.id, sourceType);
-    setItems((prev) => [created, ...prev]);
+    const tempId = `temp_${Date.now()}`;
+    setItems((prev) => [{ ...item, id: tempId }, ...prev]);
     if (!stayOnPage) setTab("inventaire");
+    const created = await createItem(item, user.id, sourceType);
+    setItems((prev) => prev.map((i) => (i.id === tempId ? created : i)));
     return created;
   };
   const upd = async (u, sourceType) => {
+    // Optimistic update : l'UI reflète le changement immédiatement
+    setItems((prev) => prev.map((i) => (i.id === u.id ? { ...i, ...u } : i)));
     const updated = await updateItem(u, user.id, sourceType);
     setItems((prev) => {
       const next = prev.map((i) => (i.id === updated.id ? updated : i));
-      try {
-          localStorage.setItem(ITEMS_CACHE_KEY + ":" + user.id, JSON.stringify(next));
-          localStorage.setItem(ITEMS_CACHE_TS_KEY + ":" + user.id, String(Date.now()));
-        } catch { /* quota */ }
+      saveCache(user.id, next);
       return next;
     });
   };
@@ -338,7 +349,7 @@ export default function App() {
       {tab === "generer"    && <GenerateurTab items={items} onSave={add} onUpdate={upd} onPhaseChange={setGenPhase} goBackRef={genGoBackRef} />}
       {tab === "inventaire" && <InventaireTab items={items} onUpdate={upd} onDelete={del} onItemPatched={itemPatched} onGoToGenerer={() => setTab("generer")} onOpenDetail={setDetailItem} />}
       {tab === "stats"      && <StatsTab items={items} />}
-      {tab === "malles"     && <MallesTab items={items} onItemsChanged={() => listItems(user.id).then((data) => { setItems(data); try { localStorage.setItem(ITEMS_CACHE_KEY + ":" + user.id, JSON.stringify(data)); localStorage.setItem(ITEMS_CACHE_TS_KEY + ":" + user.id, String(Date.now())); } catch {} })} />}
+      {tab === "malles"     && <MallesTab items={items} onItemsChanged={() => listItems(user.id).then((data) => { setItems(data); saveCache(user.id, data); })} />}
       {tab === "settings"   && <SettingsTab />}
 
 

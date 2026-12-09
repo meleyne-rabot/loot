@@ -3,7 +3,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { callAI } from "../lib/ai";
-import { compressImage, compressForAI } from "../lib/image";
+import { compressImage, compressForAI, uploadImage } from "../lib/image";
 import { useAuth } from "../context/AuthContext";
 import { useToast } from "../context/ToastContext";
 import { listCategories, matchCategoryByName, findOrCreateVintage } from "../lib/categories";
@@ -283,7 +283,7 @@ export function GenerateurTab({ items = [], onSave, onUpdate, onPhaseChange, goB
             plateforme: plat, pour: p, onSave: save } = liveRef.current;
     try {
       let thumb = null;
-      if (imgs[0]?.url) thumb = await compressImage(imgs[0].url);
+      if (imgs[0]?.url) thumb = await uploadImage(await compressImage(imgs[0].url), u.id);
       const categories = await listCategories(u.id).catch(() => []);
       const category = matchCategoryByName(categories, r?.categorie);
       const tagIds = category ? [category.id] : [];
@@ -440,13 +440,13 @@ export function GenerateurTab({ items = [], onSave, onUpdate, onPhaseChange, goB
       if (savedId && onUpdate) {
         // Article déjà auto-sauvegardé — on met à jour le prix et la description
         let thumb = null;
-        if (images[0]?.url) thumb = await compressImage(images[0].url);
+        if (images[0]?.url) thumb = await uploadImage(await compressImage(images[0].url), user.id);
         await onUpdate({ ...itemData, id: savedId, ...(thumb ? { image: thumb } : {}) }, source?.type);
         showToast("✓ Prix mis à jour dans l'inventaire");
       } else if (!savedId) {
         // Pas encore sauvegardé — création classique
         let thumb = null;
-        if (images[0]?.url) thumb = await compressImage(images[0].url);
+        if (images[0]?.url) thumb = await uploadImage(await compressImage(images[0].url), user.id);
         const categories = await listCategories(user.id).catch(() => []);
         const category = matchCategoryByName(categories, result?.categorie);
         const tagIds = category ? [category.id] : [];

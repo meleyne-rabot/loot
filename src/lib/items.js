@@ -81,14 +81,29 @@ function toRow(item, userId, sourceType) {
   };
 }
 
+// On exclut `image` du select pour ne pas lire les base64 lourds à chaque
+// chargement — les images sont récupérées individuellement dans DetailArticleScreen.
+const LIST_COLUMNS = "id,name,source,source_id,tag_ids,description,hashtags,prix_achat,prix_affiche,prix_recommande,prix_note,prix_vente,statut,plateformes,categorie,commission_pct,montant_a_reverser,reverse_paye,date_reversement,acquired_at,vendu_at,malle_id,created_at";
+
 export async function listItems(userId) {
   const { data, error } = await supabase
     .from("items")
-    .select("*")
+    .select(LIST_COLUMNS)
     .eq("user_id", userId)
     .order("created_at", { ascending: false });
   if (error) throw error;
   return data.map(fromRow);
+}
+
+export async function getItemImage(itemId, userId) {
+  const { data, error } = await supabase
+    .from("items")
+    .select("id,image")
+    .eq("id", itemId)
+    .eq("user_id", userId)
+    .single();
+  if (error) return null;
+  return data.image || null;
 }
 
 export async function createItem(item, userId, sourceType) {
