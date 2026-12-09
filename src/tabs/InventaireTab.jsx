@@ -1,11 +1,15 @@
 // InventaireTab.jsx — Écran Inventaire V7 (suit Inventaire.jsx du handoff)
 // Header sans flèche retour. Recherche + Filtres (bottom sheet). Statuts chips. Cards V7.
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useAuth } from "../context/AuthContext";
 import { useToast } from "../context/ToastContext";
 import { listCategories } from "../lib/categories";
 import { listSources } from "../lib/sources";
 import { listMalles } from "../lib/malles";
+import { getItemImage } from "../lib/items";
+
+// Cache session : évite de refetcher la même image si elle est déjà chargée
+const imgCache = new Map();
 import {
   MagnifyingGlass, SlidersHorizontal, CheckCircle, X, Sparkle,
 } from "@phosphor-icons/react";
@@ -51,7 +55,17 @@ function StatutBadge({ statut }) {
   );
 }
 
-function Card({ item, sourcesById, mallesById, onMarkSold, onOpen }) {
+function Card({ item, sourcesById, mallesById, onMarkSold, onOpen, userId }) {
+  const [imgUrl, setImgUrl] = useState(item.image || null);
+  const fetchedRef = useRef(false);
+  useEffect(() => {
+    if (imgUrl || fetchedRef.current || !item.id || !userId) return;
+    fetchedRef.current = true;
+    if (imgCache.has(item.id)) { setImgUrl(imgCache.get(item.id)); return; }
+    getItemImage(item.id, userId).then(img => {
+      if (img) { imgCache.set(item.id, img); setImgUrl(img); }
+    }).catch(() => {});
+  }, [item.id]);
   const prixV = (item.prixVente !== "" && item.prixVente != null) ? parseFloat(item.prixVente) : null;
   const prixA = parseFloat(item.prixAffiche) || null;
   const shownPrice = item.statut === "vendu" ? (prixV ?? prixA) : prixA;
@@ -73,7 +87,7 @@ function Card({ item, sourcesById, mallesById, onMarkSold, onOpen }) {
     <div style={{ background: C.surface, borderRadius: 18, padding: 12, boxShadow: SHADOW.cardHi, marginBottom: 11, opacity: sold ? 0.55 : 1 }}>
       <div onClick={() => onOpen(item)} style={{ display: "flex", gap: 12, cursor: "pointer" }}>
         <div style={{ width: 76, height: 76, borderRadius: 14, flexShrink: 0,
-          background: item.image ? `center/cover url(${item.image})` : C.photoStripe }} />
+          background: imgUrl ? `center/cover url(${imgUrl})` : C.photoStripe }} />
         <div style={{ flex: 1, minWidth: 0 }}>
           <div style={{ font: `700 14px/1.25 ${F.title}`, color: C.ink,
             whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
@@ -319,7 +333,7 @@ export function InventaireTab({ items, onUpdate, onDelete, onItemPatched, onGoTo
       {/* cards */}
       {filtered.map(it => (
         <Card key={it.id} item={it} sourcesById={sourcesById} mallesById={mallesById}
-          onOpen={onOpenDetail} onMarkSold={markSold} />
+          onOpen={onOpenDetail} onMarkSold={markSold} userId={user.id} />
       ))}
 
       {filtered.length === 0 && (
