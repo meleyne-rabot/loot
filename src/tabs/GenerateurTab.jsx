@@ -263,6 +263,7 @@ export function GenerateurTab({ items = [], onSave, onUpdate, onPhaseChange, goB
   const fileRef = useRef();
   const camRef = useRef();
   const autoSavingRef = useRef(false); // garde-fou contre double déclenchement
+  const savedImageUrlRef = useRef(null); // URL Storage après le premier upload — évite de re-uploader
   const titleCopiedRef = useRef(false);
   const descCopiedRef = useRef(false);
   // Refs toujours à jour pour l'auto-save (évite les stale closures)
@@ -283,7 +284,10 @@ export function GenerateurTab({ items = [], onSave, onUpdate, onPhaseChange, goB
             plateforme: plat, pour: p, onSave: save } = liveRef.current;
     try {
       let thumb = null;
-      if (imgs[0]?.url) thumb = await uploadImage(await compressImage(imgs[0].url), u.id);
+      if (imgs[0]?.url) {
+        thumb = await uploadImage(await compressImage(imgs[0].url), u.id);
+        savedImageUrlRef.current = thumb;
+      }
       const categories = await listCategories(u.id).catch(() => []);
       const category = matchCategoryByName(categories, r?.categorie);
       const tagIds = category ? [category.id] : [];
@@ -410,6 +414,7 @@ export function GenerateurTab({ items = [], onSave, onUpdate, onPhaseChange, goB
     titleCopiedRef.current = false;
     descCopiedRef.current = false;
     autoSavedIdRef.current = null;
+    savedImageUrlRef.current = null;
     setAutoSavedId(null);
     setPhase("saisie"); setImages([]); setInfos(""); setPrixAchat("");
     setResult(null); setTitre(""); setDesc(""); setPrixListe("");
@@ -439,8 +444,8 @@ export function GenerateurTab({ items = [], onSave, onUpdate, onPhaseChange, goB
       const savedId = autoSavedIdRef.current;
       if (savedId && onUpdate) {
         // Article déjà auto-sauvegardé — on met à jour le prix et la description
-        let thumb = null;
-        if (images[0]?.url) thumb = await uploadImage(await compressImage(images[0].url), user.id);
+        // On réutilise l'URL déjà uploadée, sans re-compresser ni re-uploader
+        const thumb = savedImageUrlRef.current || undefined;
         await onUpdate({ ...itemData, id: savedId, ...(thumb ? { image: thumb } : {}) }, source?.type);
         showToast("✓ Prix mis à jour dans l'inventaire");
       } else if (!savedId) {
