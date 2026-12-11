@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { LazyImage } from "../components/LazyImage";
 import { useAuth } from "../context/AuthContext";
 import { useToast } from "../context/ToastContext";
 import { listMalles, createMalle, updateMalle, deleteMalle, getOrCreateShareToken } from "../lib/malles";
@@ -51,10 +52,9 @@ function MalleArticlesView({ malle, malleItems, onBack }) {
               marginBottom: 8, display: "flex", alignItems: "center", gap: 12,
               boxShadow: "var(--shadow-card)",
             }}>
-              {item.image
-                ? <img src={item.image} alt={item.name} style={{ width: 48, height: 48, borderRadius: 10, objectFit: "cover", flexShrink: 0 }} />
-                : <div style={{ width: 48, height: 48, borderRadius: 10, background: "#F0EBE3", flexShrink: 0 }} />
-              }
+              <LazyImage item={item} userId={user.id}
+                imgStyle={{ width: 48, height: 48, borderRadius: 10, objectFit: "cover", flexShrink: 0 }}
+                style={{ width: 48, height: 48, borderRadius: 10, background: "#F0EBE3", flexShrink: 0 }} />
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ fontWeight: 600, fontSize: 13.5, color: "var(--ink)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{item.name}</div>
                 <div style={{ fontSize: 11.5, color: "var(--muted-2)", marginTop: 2 }}>

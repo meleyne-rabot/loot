@@ -7,6 +7,7 @@ import { useToast } from "../context/ToastContext";
 import { callAI } from "../lib/ai";
 import { listMalles } from "../lib/malles";
 import { getItemImage } from "../lib/items";
+import { LazyImage } from "../components/LazyImage";
 import { SourceSelect } from "../components/SourceSelect";
 import { LootSelect } from "../components/LootSelect";
 import { TagSelect } from "../components/TagSelect";
@@ -54,7 +55,7 @@ function CopyBtn({ text }) {
   );
 }
 
-function LotItemRow({ item, prix, checked, onToggle, fixed }) {
+function LotItemRow({ item, prix, checked, onToggle, fixed, userId }) {
   return (
     <div onClick={!fixed ? onToggle : undefined}
       style={{ display: "flex", alignItems: "center", gap: 10, padding: "10px 12px", marginBottom: 6,
@@ -67,8 +68,7 @@ function LotItemRow({ item, prix, checked, onToggle, fixed }) {
         display: "flex", alignItems: "center", justifyContent: "center" }}>
         {(checked || fixed) && <Check size={11} weight="bold" color="#fff" />}
       </div>
-      <div style={{ width: 38, height: 38, borderRadius: 9, flexShrink: 0,
-        background: item.image ? `center/cover url(${item.image})` : C.photoStripe }} />
+      <LazyImage item={item} userId={userId} style={{ width: 38, height: 38, borderRadius: 9, flexShrink: 0 }} />
       <div style={{ flex: 1, minWidth: 0 }}>
         <div style={{ font: `600 13px ${F.body}`, color: C.ink,
           overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
@@ -88,7 +88,7 @@ function LotItemRow({ item, prix, checked, onToggle, fixed }) {
   );
 }
 
-function LotModal({ currentItem, allItems, venduAtDate, onClose, onConfirm }) {
+function LotModal({ currentItem, allItems, venduAtDate, onClose, onConfirm, userId }) {
   const [selected, setSelected] = useState(new Set());
   const [totalPrice, setTotalPrice] = useState("");
   const [search, setSearch] = useState("");
@@ -161,7 +161,7 @@ function LotModal({ currentItem, allItems, venduAtDate, onClose, onConfirm }) {
 
           {/* article courant — toujours dans le lot */}
           <div style={{ ...lbl, marginBottom: 8 }}>Article principal</div>
-          <LotItemRow item={currentItem} prix={getPrix(currentItem)} fixed />
+          <LotItemRow item={currentItem} prix={getPrix(currentItem)} fixed userId={userId} />
 
           {/* recherche */}
           <div style={{ position: "relative", margin: "14px 0 8px" }}>
@@ -180,7 +180,7 @@ function LotModal({ currentItem, allItems, venduAtDate, onClose, onConfirm }) {
           )}
           {filtered.map(i => (
             <LotItemRow key={i.id} item={i} prix={selected.has(i.id) ? getPrix(i) : null}
-              checked={selected.has(i.id)} onToggle={() => toggle(i.id)} />
+              checked={selected.has(i.id)} onToggle={() => toggle(i.id)} userId={userId} />
           ))}
 
           <div style={{ height: 8 }} />
@@ -615,6 +615,7 @@ export function DetailArticleScreen({ item, onBack, onSave, onDelete, allItems =
           currentItem={{ ...a, name, prixAffiche: String(prixListe), prixVente: String(venteReel), statut }}
           allItems={allItems}
           venduAtDate={venduAtDate}
+          userId={user.id}
           onClose={() => setShowLot(false)}
           onConfirm={(lotItems) => {
             setShowLot(false);
