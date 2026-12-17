@@ -20,11 +20,19 @@ function MalleArticlesView({ malle, malleItems, onBack, userId }) {
   const cl = malleColor(0);
   const sLbl = { vendu: "Vendu", "en-vente": "En vente", "en-attente": "En attente" };
   const sCls = { vendu: "#1BA868", "en-vente": "#F03C64", "en-attente": "#8A879B" };
+  const [filtre, setFiltre] = useState("tous");
+
+  const FILTRES = [
+    { id: "tous",       label: `Tous · ${malleItems.length}` },
+    { id: "en-vente",   label: `En vente · ${malleItems.filter(i => i.statut === "en-vente").length}` },
+    { id: "vendu",      label: `Vendus · ${malleItems.filter(i => i.statut === "vendu").length}` },
+  ];
+  const visible = filtre === "tous" ? malleItems : malleItems.filter(i => i.statut === filtre);
 
   return (
     <div className="page">
       <button className="btn btn-ghost btn-sm" onClick={onBack} style={{ marginBottom: 14 }}>← Retour</button>
-      <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 18 }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 14 }}>
         <span style={{
           width: 40, height: 40, borderRadius: 12, background: cl.bg, flexShrink: 0,
           display: "flex", alignItems: "center", justifyContent: "center",
@@ -37,13 +45,26 @@ function MalleArticlesView({ malle, malleItems, onBack, userId }) {
         </div>
       </div>
 
-      {malleItems.length === 0 ? (
+      {/* chips filtre statut */}
+      <div style={{ display: "flex", gap: 8, marginBottom: 16, overflowX: "auto", paddingBottom: 2 }}>
+        {FILTRES.map(f => (
+          <button key={f.id} onClick={() => setFiltre(f.id)} style={{
+            border: "none", borderRadius: 20, padding: "6px 14px", whiteSpace: "nowrap",
+            fontWeight: 600, fontSize: 12, cursor: "pointer",
+            background: filtre === f.id ? "var(--ink)" : "var(--surface)",
+            color: filtre === f.id ? "#fff" : "var(--muted-2)",
+            boxShadow: filtre === f.id ? "none" : "0 1px 3px rgba(0,0,0,.08)",
+          }}>{f.label}</button>
+        ))}
+      </div>
+
+      {visible.length === 0 ? (
         <div className="empty">
           <TreasureChest size={40} color="var(--muted)" />
-          <p style={{ marginTop: 10 }}>Aucun article dans cette malle.</p>
+          <p style={{ marginTop: 10 }}>Aucun article{filtre !== "tous" ? " dans ce statut" : ""}.</p>
         </div>
       ) : (
-        malleItems.map((item) => {
+        visible.map((item) => {
           const v = parseFloat(item.prixVente) || 0;
           const a = parseFloat(item.prixAchat) || 0;
           return (
