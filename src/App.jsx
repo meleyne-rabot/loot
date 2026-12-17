@@ -219,8 +219,8 @@ function ProfileDrawer({ user, onClose, onOpenAbout, onOpenFaq, onOpenOnboarding
   );
 }
 
-const ITEMS_CACHE_KEY = "loot:items-cache";
-const ITEMS_CACHE_TS_KEY = "loot:items-cache-ts";
+const ITEMS_CACHE_KEY = "loot:items-cache-v2";
+const ITEMS_CACHE_TS_KEY = "loot:items-cache-ts-v2";
 
 // On exclut les images du cache localStorage pour éviter de dépasser
 // le quota (5-10 Mo) quand le catalogue grossit.
