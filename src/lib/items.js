@@ -86,14 +86,22 @@ function toRow(item, userId, sourceType) {
 const LIST_COLUMNS = "id,name,source,source_id,tag_ids,description,hashtags,prix_achat,prix_affiche,prix_recommande,prix_note,prix_vente,statut,plateformes,categorie,commission_pct,montant_a_reverser,reverse_paye,date_reversement,acquired_at,vendu_at,malle_id,created_at";
 
 export async function listItems(userId) {
-  const { data, error } = await supabase
-    .from("items")
-    .select(LIST_COLUMNS)
-    .eq("user_id", userId)
-    .order("created_at", { ascending: false })
-    .limit(10000);
-  if (error) throw error;
-  return data.map(fromRow);
+  const PAGE = 1000;
+  let all = [];
+  let from = 0;
+  while (true) {
+    const { data, error } = await supabase
+      .from("items")
+      .select(LIST_COLUMNS)
+      .eq("user_id", userId)
+      .order("created_at", { ascending: false })
+      .range(from, from + PAGE - 1);
+    if (error) throw error;
+    all = all.concat(data);
+    if (data.length < PAGE) break;
+    from += PAGE;
+  }
+  return all.map(fromRow);
 }
 
 export async function getItemImage(itemId, userId) {
