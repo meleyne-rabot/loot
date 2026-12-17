@@ -16,7 +16,7 @@ const PASTILLE_COLORS = [
 function malleColor(idx) { return PASTILLE_COLORS[idx % PASTILLE_COLORS.length]; }
 
 // Vue articles pour une malle (tous statuts)
-function MalleArticlesView({ malle, malleItems, onBack }) {
+function MalleArticlesView({ malle, malleItems, onBack, userId }) {
   const cl = malleColor(0);
   const sLbl = { vendu: "Vendu", "en-vente": "En vente", "en-attente": "En attente" };
   const sCls = { vendu: "#1BA868", "en-vente": "#F03C64", "en-attente": "#8A879B" };
@@ -52,7 +52,7 @@ function MalleArticlesView({ malle, malleItems, onBack }) {
               marginBottom: 8, display: "flex", alignItems: "center", gap: 12,
               boxShadow: "var(--shadow-card)",
             }}>
-              <LazyImage item={item} userId={user.id}
+              <LazyImage item={item} userId={userId}
                 imgStyle={{ width: 48, height: 48, borderRadius: 10, objectFit: "cover", flexShrink: 0 }}
                 style={{ width: 48, height: 48, borderRadius: 10, background: "#F0EBE3", flexShrink: 0 }} />
               <div style={{ flex: 1, minWidth: 0 }}>
@@ -95,7 +95,7 @@ export function MallesTab({ items = [], onItemsChanged }) {
   useEffect(() => { load(); }, [user.id]);
 
   if (viewing)         return <MalleDetailTab malle={viewing} onBack={() => { setViewing(null); load(); }} />;
-  if (viewingArticles) return <MalleArticlesView malle={viewingArticles} malleItems={items.filter((i) => i.malleId === viewingArticles.id)} onBack={() => setViewingArticles(null)} />;
+  if (viewingArticles) return <MalleArticlesView malle={viewingArticles} malleItems={items.filter((i) => i.malleId === viewingArticles.id)} onBack={() => setViewingArticles(null)} userId={user.id} />;
 
   const totalAReverser = malles.reduce((s, m) => s + (parseFloat(m.detteMalle) || 0), 0);
 
