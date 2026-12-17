@@ -355,7 +355,7 @@ function PeriodBarChart({ items, getValue, color, gradientTop, emptyColor, title
               <div key={key} style={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center", height: "100%", justifyContent: "flex-end", gap: 4, minWidth: 0 }}>
                 {v > 0
                   ? <span style={{ height: 17, lineHeight: "17px", fontFamily: F.title, fontWeight: 800, fontSize: best ? 11 : 10, color, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", maxWidth: "100%", textAlign: "center", display: "block" }}>
-                      {v >= 1000 ? `${(v / 1000).toFixed(1)}k€` : `${v.toFixed(0)}€`}
+                      {`${v.toFixed(0)}€`}
                     </span>
                   : <span style={{ height: 17 }} />}
                 {v > 0
@@ -466,7 +466,7 @@ function ActivityChart({ items }) {
                 {/* valeur AU-DESSUS de la barre */}
                 {s.gains > 0
                   ? <span style={{ fontFamily: F.title, fontWeight: 800, fontSize: best ? 11 : 10, color: VIOLET_DK, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", maxWidth: "100%", display: "block", textAlign: "center" }}>
-                      {s.gains >= 1000 ? `${(s.gains / 1000).toFixed(1)}k€` : `${s.gains.toFixed(0)}€`}
+                      {`${s.gains.toFixed(0)}€`}
                     </span>
                   : <span style={{ height: 17 }} />}
                 {/* barre avec count DANS la barre */}
@@ -559,11 +559,11 @@ function StockValueChart({ items }) {
       </div>
       <div style={{ display: "flex", gap: 14, marginBottom: 14, alignItems: "flex-end" }}>
         <div>
-          <div style={{ fontFamily: F.title, fontWeight: 800, fontSize: 22, color: GREEN_DK, letterSpacing: "-.01em" }}>{last.cumValeur >= 1000 ? `${(last.cumValeur / 1000).toFixed(1)}k€` : `${Math.round(last.cumValeur)} €`}</div>
+          <div style={{ fontFamily: F.title, fontWeight: 800, fontSize: 22, color: GREEN_DK, letterSpacing: "-.01em" }}>{`${Math.round(last.cumValeur)} €`}</div>
           <div style={{ fontFamily: F.body, fontWeight: 500, fontSize: 11, color: C.muted2 }}>valeur stock</div>
         </div>
         <div>
-          <div style={{ fontFamily: F.title, fontWeight: 800, fontSize: 17, color: AMBER_DK, letterSpacing: "-.01em" }}>{last.cumInvesti >= 1000 ? `${(last.cumInvesti / 1000).toFixed(1)}k€` : `${Math.round(last.cumInvesti)} €`}</div>
+          <div style={{ fontFamily: F.title, fontWeight: 800, fontSize: 17, color: AMBER_DK, letterSpacing: "-.01em" }}>{`${Math.round(last.cumInvesti)} €`}</div>
           <div style={{ fontFamily: F.body, fontWeight: 500, fontSize: 11, color: C.muted2 }}>investi</div>
         </div>
         {ecartPct !== null && (
