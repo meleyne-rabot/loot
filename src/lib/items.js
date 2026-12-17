@@ -90,7 +90,8 @@ export async function listItems(userId) {
     .from("items")
     .select(LIST_COLUMNS)
     .eq("user_id", userId)
-    .order("created_at", { ascending: false });
+    .order("created_at", { ascending: false })
+    .limit(10000);
   if (error) throw error;
   return data.map(fromRow);
 }
