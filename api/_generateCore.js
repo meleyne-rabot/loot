@@ -143,6 +143,7 @@ export async function runGenerate({ images, context, mode, currentResult, chatHi
         system_instruction: system,
         input: inputParts,
         generation_config: { max_output_tokens: 8000, thinking_level: "minimal" },
+        tools: [{ type: "google_search" }],
       }),
     });
     if (!aiRes.ok) {
@@ -178,7 +179,8 @@ export async function runGenerate({ images, context, mode, currentResult, chatHi
     } catch (err) {
       lastErr = err;
       if (RETRYABLE_STATUSES.includes(err.status) && attempt < 2) {
-        await new Promise((r) => setTimeout(r, 800 * (attempt + 1)));
+        const delay = err.status === 429 ? 15000 : 800 * (attempt + 1);
+        await new Promise((r) => setTimeout(r, delay));
         continue;
       }
       break;
