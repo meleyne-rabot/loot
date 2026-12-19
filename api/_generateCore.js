@@ -126,12 +126,15 @@ export async function runGenerate({ images, context, mode, currentResult, chatHi
       },
       body: JSON.stringify({
         model: "gemini-4-hydrogen",
-        system: system,
-        contents,
-        generationConfig: {
+        config: {
+          systemInstruction: system,
           temperature: 0.1,
           maxOutputTokens: 1200,
         },
+        input: contents.map((c) => ({
+          role: c.role,
+          parts: c.parts,
+        })),
       }),
     });
     if (!aiRes.ok) {
@@ -151,8 +154,15 @@ export async function runGenerate({ images, context, mode, currentResult, chatHi
     try {
       const aiRes = await callGemini();
       const data = await aiRes.json();
-      const text = data.candidates?.[0]?.content?.parts?.[0]?.text || "";
-      const parsed = JSON.parse(text.replace(/```json|```/g, "").trim());
+      console.log("[Gemini] response keys:", Object.keys(data));
+      // Le nouveau endpoint interactions peut renvoyer output, text, ou candidates
+      const text =
+        data.output ??
+        data.text ??
+        data.candidates?.[0]?.content?.parts?.[0]?.text ??
+        (typeof data.output === "object" ? JSON.stringify(data.output) : "") ??
+        "";
+      const parsed = JSON.parse(String(text).replace(/```json|```/g, "").trim());
       return { status: 200, body: parsed };
     } catch (err) {
       lastErr = err;
