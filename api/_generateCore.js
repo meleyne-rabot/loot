@@ -117,7 +117,7 @@ export async function runGenerate({ images, context, mode, currentResult, chatHi
       : "");
 
   const callGemini = async () => {
-    const url = "https://generativelanguage.googleapis.com/v1beta/interactions";
+    const url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent";
     const aiRes = await fetch(url, {
       method: "POST",
       headers: {
@@ -125,16 +125,9 @@ export async function runGenerate({ images, context, mode, currentResult, chatHi
         "x-goog-api-key": apiKey,
       },
       body: JSON.stringify({
-        model: "gemini-4-hydrogen",
-        config: {
-          systemInstruction: system,
-          temperature: 0.1,
-          maxOutputTokens: 1200,
-        },
-        input: contents.map((c) => ({
-          role: c.role,
-          parts: c.parts,
-        })),
+        system_instruction: { parts: [{ text: system }] },
+        contents,
+        generationConfig: { temperature: 0.1, maxOutputTokens: 1200 },
       }),
     });
     if (!aiRes.ok) {
@@ -154,15 +147,9 @@ export async function runGenerate({ images, context, mode, currentResult, chatHi
     try {
       const aiRes = await callGemini();
       const data = await aiRes.json();
-      console.log("[Gemini] response keys:", Object.keys(data));
-      // Le nouveau endpoint interactions peut renvoyer output, text, ou candidates
-      const text =
-        data.output ??
-        data.text ??
-        data.candidates?.[0]?.content?.parts?.[0]?.text ??
-        (typeof data.output === "object" ? JSON.stringify(data.output) : "") ??
-        "";
-      const parsed = JSON.parse(String(text).replace(/```json|```/g, "").trim());
+      console.log("[Gemini] response keys:", JSON.stringify(Object.keys(data)));
+      const text = data.candidates?.[0]?.content?.parts?.[0]?.text || "";
+      const parsed = JSON.parse(text.replace(/```json|```/g, "").trim());
       return { status: 200, body: parsed };
     } catch (err) {
       lastErr = err;
