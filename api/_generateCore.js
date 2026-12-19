@@ -117,13 +117,16 @@ export async function runGenerate({ images, context, mode, currentResult, chatHi
       : "");
 
   const callGemini = async () => {
-    const model = "gemini-1.5-flash";
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
+    const url = "https://generativelanguage.googleapis.com/v1beta/interactions";
     const aiRes = await fetch(url, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: {
+        "Content-Type": "application/json",
+        "x-goog-api-key": apiKey,
+      },
       body: JSON.stringify({
-        system_instruction: { parts: [{ text: system }] },
+        model: "gemini-4-hydrogen",
+        system: system,
         contents,
         generationConfig: {
           temperature: 0.1,
