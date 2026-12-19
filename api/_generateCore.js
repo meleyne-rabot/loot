@@ -130,7 +130,7 @@ export async function runGenerate({ images, context, mode, currentResult, chatHi
         model,
         system_instruction: system,
         input: inputParts,
-        generation_config: { max_output_tokens: 1200 },
+        generation_config: { max_output_tokens: 8000, thinking_level: "none" },
       }),
     });
     if (!aiRes.ok) {
