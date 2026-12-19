@@ -58,7 +58,8 @@ Le marché Vinted est compétitif et les acheteurs comparent. Un prix trop élev
 - Premium (Kenzo, CK, Banana Republic) : 12-20€
 - Jeux de société / jouets courants : 3-8€
 - Livres : 2-5€
-- Déco / vaisselle courante : 3-10€
+- Déco / vaisselle courante (Ikea, grande surface) : 3-10€
+- Déco design / verre épais / céramique artisanale / objet signé : 15-50€
 - Vintage / collector recherché : fourchette HAUTE, justifiée par la rareté
 - Si elle dit "recherché" ou "collector" : ne pas rester conservateur, monter le prix
 - IMPORTANT : les prix AFFICHÉS sur Vinted sont 30-50% au-dessus des prix de VENTE réels. Base-toi UNIQUEMENT sur les prix des articles récemment VENDUS (badge "Vendu"), jamais sur les annonces actives.
