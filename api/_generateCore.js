@@ -128,12 +128,12 @@ export async function runGenerate({ images, context, mode, currentResult, chatHi
         generationConfig: {
           temperature: 0.1,
           maxOutputTokens: 1200,
-          responseMimeType: "application/json",
         },
       }),
     });
     if (!aiRes.ok) {
       const errText = await aiRes.text();
+      console.error("[Gemini] status:", aiRes.status, "body:", errText);
       const err = new Error("Erreur API Gemini");
       err.status = aiRes.status;
       err.detail = errText;
