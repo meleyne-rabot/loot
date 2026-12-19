@@ -136,6 +136,7 @@ export async function runGenerate({ images, context, mode, currentResult, chatHi
         system_instruction: system,
         input: inputParts,
         generation_config: { max_output_tokens: 8000, thinking_level: "minimal" },
+        tools: [{ type: "google_search" }],
       }),
     });
     if (!aiRes.ok) {
