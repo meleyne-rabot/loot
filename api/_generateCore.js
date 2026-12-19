@@ -116,7 +116,7 @@ export async function runGenerate({ images, context, mode, currentResult, chatHi
       ? "\n\nOn va te demander de corriger une annonce existante. Tu DOIS renvoyer le JSON COMPLET avec TOUS les champs (titre, description_vinted, hashtags, description_lbc, prix_recommande, prix_note, categorie), même ceux que tu ne modifies pas — recopie-les tels quels depuis le message précédent. Ne renvoie JAMAIS un JSON partiel. Ajoute aussi un champ \"message_chat\" : une courte phrase naturelle et conversationnelle expliquant précisément ce que tu viens de changer (comme dans un échange normal), pas un simple \"fait\"."
       : "");
 
-  const callGemini = async () => {
+  const callGemini = async (model = "gemini-helium") => {
     const url = "https://generativelanguage.googleapis.com/v1beta/interactions";
     const inputParts = contents.flatMap((c) => c.parts);
     const aiRes = await fetch(url, {
@@ -127,7 +127,7 @@ export async function runGenerate({ images, context, mode, currentResult, chatHi
         "Api-Revision": "2026-05-20",
       },
       body: JSON.stringify({
-        model: "gemini-4-hydrogen",
+        model,
         system_instruction: system,
         input: inputParts,
         generation_config: { max_output_tokens: 1200 },
@@ -145,10 +145,12 @@ export async function runGenerate({ images, context, mode, currentResult, chatHi
   };
 
   const RETRYABLE_STATUSES = [429, 503];
+  const MODELS = ["gemini-helium", "gemini-4-hydrogen"];
   let lastErr;
   for (let attempt = 0; attempt < 3; attempt++) {
+    const model = MODELS[Math.min(attempt, MODELS.length - 1)];
     try {
-      const aiRes = await callGemini();
+      const aiRes = await callGemini(model);
       const data = await aiRes.json();
       console.log("[Gemini] response:", JSON.stringify(data).slice(0, 400));
       // La réponse est dans steps[].content[] pour l'API interactions
