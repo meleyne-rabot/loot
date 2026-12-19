@@ -61,7 +61,7 @@ Le marché Vinted est compétitif et les acheteurs comparent. Un prix trop élev
 - En cas de doute, prends le bas de la fourchette plutôt que le haut.${calibrationSection}
 
 Renvoie UNIQUEMENT ce JSON, sans texte autour, sans balises markdown :
-{"titre":"max 50 car, SANS le mot lot","description_vinted":"2-3 phrases naturelles","hashtags":["5 à 8 tags, SANS #lot"],"description_lbc":"mêmes 2-3 phrases SANS hashtag","prix_recommande":12,"prix_note":"note marché courte","categorie":"vêtement|jouet|déco|livre|accessoire|vintage|autre","vintage":true}
+{"titre":"max 50 car, SANS le mot lot","description_vinted":"3-5 phrases naturelles — cite la marque, l'époque, les matières, les inspirations si pertinent. Sois précise et pointue sur les références.","hashtags":["5 à 8 tags, SANS #lot"],"description_lbc":"mêmes 3-5 phrases SANS hashtag","prix_recommande":12,"prix_note":"note marché courte","categorie":"vêtement|jouet|déco|livre|accessoire|vintage|autre","vintage":true}
 → Mets "vintage":true et "categorie":"vintage" si l'objet date de plus de ~15 ans (années 2000 et avant, jouets rétro, vêtements vintage, vaisselle ancienne…). Sinon "vintage":false.`;
 }
 
