@@ -128,9 +128,12 @@ export async function runGenerate({ images, context, mode, currentResult, chatHi
       },
       body: JSON.stringify({
         model: "gemini-4-hydrogen",
-        system: system,
+        config: {
+          systemInstruction: system,
+          temperature: 0.1,
+          maxOutputTokens: 1200,
+        },
         input: inputParts,
-        config: { temperature: 0.1, maxOutputTokens: 1200 },
       }),
     });
     if (!aiRes.ok) {
