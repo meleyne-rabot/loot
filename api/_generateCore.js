@@ -46,57 +46,69 @@ RÈGLES RÉDACTION :
 - "Petites voitures" pas "miniatures" pour les die-cast
 - Ne jamais suggérer de mode d'envoi
 
-PRICING (fourchettes basses = ventes rapides) :
+PRICING — RÈGLE ABSOLUE : NE PAS SURPRICER.
+Le marché Vinted est compétitif et les acheteurs comparent. Un prix trop élevé = pas de vente.
 - Fast fashion (Zara, H&M, Mango) : 4-6€
 - Sport / Pepe Jeans : 5-7€
 - Mid-range (Massimo Dutti, Sinéquanone) : 8-12€
 - Premium (Kenzo, CK, Banana Republic) : 12-20€
+- Jeux de société / jouets courants : 3-8€
+- Livres : 2-5€
+- Déco / vaisselle courante : 3-10€
 - Vintage / collector recherché : fourchette HAUTE, justifiée par la rareté
 - Si elle dit "recherché" ou "collector" : ne pas rester conservateur, monter le prix
-- Les prix affichés sur Vinted surestiment les ventes réelles — base-toi sur les prix des articles récemment vendus, pas ceux listés${calibrationSection}
+- IMPORTANT : les prix AFFICHÉS sur Vinted sont 30-50% au-dessus des prix de VENTE réels. Base-toi UNIQUEMENT sur les prix des articles récemment VENDUS (badge "Vendu"), jamais sur les annonces actives.
+- En cas de doute, prends le bas de la fourchette plutôt que le haut.${calibrationSection}
 
-JSON strict, aucun texte ni backtick :
+Renvoie UNIQUEMENT ce JSON, sans texte autour, sans balises markdown :
 {"titre":"max 50 car, SANS le mot lot","description_vinted":"2-3 phrases naturelles","hashtags":["5 à 8 tags, SANS #lot"],"description_lbc":"mêmes 2-3 phrases SANS hashtag","prix_recommande":12,"prix_note":"note marché courte","categorie":"vêtement|jouet|déco|livre|accessoire|vintage|autre","vintage":true}
 → Mets "vintage":true et "categorie":"vintage" si l'objet date de plus de ~15 ans (années 2000 et avant, jouets rétro, vêtements vintage, vaisselle ancienne…). Sinon "vintage":false.`;
 }
 
-async function firstUserContent(images, context) {
-  const content = [];
+// Construit les parts Gemini pour les images + texte du premier message utilisateur
+async function buildGeminiParts(images, context) {
+  const parts = [];
   for (const img of images) {
     if (img.url) {
-      // Image stockée comme URL (ex : malle Ulysse) — on la télécharge et convertit en base64
-      // pour éviter les problèmes d'accès (Supabase Storage privé, URL signée…)
       const res = await fetch(img.url);
       const buf = await res.arrayBuffer();
       const b64 = Buffer.from(buf).toString("base64");
-      const mediaType = res.headers.get("content-type")?.split(";")[0] || "image/jpeg";
-      content.push({ type: "image", source: { type: "base64", media_type: mediaType, data: b64 } });
+      const mimeType = res.headers.get("content-type")?.split(";")[0] || "image/jpeg";
+      parts.push({ inline_data: { mime_type: mimeType, data: b64 } });
     } else {
-      content.push({ type: "image", source: { type: "base64", media_type: img.type, data: img.data } });
+      parts.push({ inline_data: { mime_type: img.type, data: img.data } });
     }
   }
-  content.push({ type: "text", text: "Génère une annonce." + (context ? " Infos : " + context : "") + " JSON uniquement." });
-  return content;
+  parts.push({ text: "Génère une annonce." + (context ? " Infos : " + context : "") });
+  return parts;
 }
 
 // Retourne { status, body } — agnostique du framework HTTP (Vercel ou middleware Vite dev).
 export async function runGenerate({ images, context, mode, currentResult, chatHistory, userName, calibrationNote, userPrefs }, apiKey) {
   if (!apiKey) {
-    return { status: 500, body: { error: "ANTHROPIC_API_KEY non configurée" } };
+    return { status: 500, body: { error: "GEMINI_API_KEY non configurée" } };
   }
   if (!Array.isArray(images) || images.length === 0) {
     return { status: 400, body: { error: "images requis" } };
   }
 
-  const userContent = await firstUserContent(images, context);
-  const messages =
-    mode === "refine"
-      ? [
-          { role: "user", content: userContent },
-          { role: "assistant", content: JSON.stringify(currentResult) },
-          ...(chatHistory || []),
-        ]
-      : [{ role: "user", content: userContent }];
+  const firstParts = await buildGeminiParts(images, context);
+
+  // Gemini utilise "model" au lieu de "assistant" pour les tours IA
+  let contents;
+  if (mode === "refine") {
+    const history = (chatHistory || []).map((m) => ({
+      role: m.role === "assistant" ? "model" : "user",
+      parts: [{ text: typeof m.content === "string" ? m.content : JSON.stringify(m.content) }],
+    }));
+    contents = [
+      { role: "user", parts: firstParts },
+      { role: "model", parts: [{ text: JSON.stringify(currentResult) }] },
+      ...history,
+    ];
+  } else {
+    contents = [{ role: "user", parts: firstParts }];
+  }
 
   const system =
     buildSystem(userName, mode === "generate" ? calibrationNote : null, mode === "generate" ? userPrefs : null) +
@@ -104,25 +116,25 @@ export async function runGenerate({ images, context, mode, currentResult, chatHi
       ? "\n\nOn va te demander de corriger une annonce existante. Tu DOIS renvoyer le JSON COMPLET avec TOUS les champs (titre, description_vinted, hashtags, description_lbc, prix_recommande, prix_note, categorie), même ceux que tu ne modifies pas — recopie-les tels quels depuis le message précédent. Ne renvoie JAMAIS un JSON partiel. Ajoute aussi un champ \"message_chat\" : une courte phrase naturelle et conversationnelle expliquant précisément ce que tu viens de changer (comme dans un échange normal), pas un simple \"fait\"."
       : "");
 
-  const callAnthropic = async () => {
-    const aiRes = await fetch("https://api.anthropic.com/v1/messages", {
+  const callGemini = async () => {
+    const model = "gemini-2.0-flash";
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
+    const aiRes = await fetch(url, {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "x-api-key": apiKey,
-        "anthropic-version": "2023-06-01",
-      },
+      headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        model: "claude-sonnet-4-6",
-        max_tokens: 1000,
-        temperature: 0,
-        system,
-        messages,
+        system_instruction: { parts: [{ text: system }] },
+        contents,
+        generationConfig: {
+          temperature: 0.1,
+          maxOutputTokens: 1200,
+          responseMimeType: "application/json",
+        },
       }),
     });
     if (!aiRes.ok) {
       const errText = await aiRes.text();
-      const err = new Error("Erreur API Anthropic");
+      const err = new Error("Erreur API Gemini");
       err.status = aiRes.status;
       err.detail = errText;
       throw err;
@@ -130,16 +142,13 @@ export async function runGenerate({ images, context, mode, currentResult, chatHi
     return aiRes;
   };
 
-  // L'API Anthropic renvoie parfois des erreurs transitoires (surcharge
-  // 529, rate limit 429) — on retente avant de remonter l'erreur à
-  // l'utilisatrice, plutôt que de lui faire cliquer "Réessayer" elle-même.
-  const RETRYABLE_STATUSES = [429, 529, 503];
+  const RETRYABLE_STATUSES = [429, 503];
   let lastErr;
   for (let attempt = 0; attempt < 3; attempt++) {
     try {
-      const aiRes = await callAnthropic();
+      const aiRes = await callGemini();
       const data = await aiRes.json();
-      const text = data.content?.find((b) => b.type === "text")?.text || "";
+      const text = data.candidates?.[0]?.content?.parts?.[0]?.text || "";
       const parsed = JSON.parse(text.replace(/```json|```/g, "").trim());
       return { status: 200, body: parsed };
     } catch (err) {
@@ -159,5 +168,5 @@ export async function runGenerate({ images, context, mode, currentResult, chatHi
   } catch {
     // detail n'était pas du JSON, on le garde tel quel
   }
-  return { status: 502, body: { error: "Erreur API Anthropic", detail } };
+  return { status: 502, body: { error: "Erreur API Gemini", detail } };
 }
