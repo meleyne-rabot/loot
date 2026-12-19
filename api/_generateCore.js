@@ -68,18 +68,18 @@ Renvoie UNIQUEMENT ce JSON, sans texte autour, sans balises markdown :
 // Construit les parts Gemini pour les images + texte du premier message utilisateur
 async function buildGeminiParts(images, context) {
   const parts = [];
+  parts.push({ type: "text", text: "Génère une annonce." + (context ? " Infos : " + context : "") });
   for (const img of images) {
     if (img.url) {
       const res = await fetch(img.url);
       const buf = await res.arrayBuffer();
       const b64 = Buffer.from(buf).toString("base64");
       const mimeType = res.headers.get("content-type")?.split(";")[0] || "image/jpeg";
-      parts.push({ inline_data: { mime_type: mimeType, data: b64 } });
+      parts.push({ type: "image", data: b64, mime_type: mimeType });
     } else {
-      parts.push({ inline_data: { mime_type: img.type, data: img.data } });
+      parts.push({ type: "image", data: img.data, mime_type: img.type });
     }
   }
-  parts.push({ text: "Génère une annonce." + (context ? " Infos : " + context : "") });
   return parts;
 }
 
@@ -118,22 +118,19 @@ export async function runGenerate({ images, context, mode, currentResult, chatHi
 
   const callGemini = async () => {
     const url = "https://generativelanguage.googleapis.com/v1beta/interactions";
-    // Flatten contents en un seul tableau de parts pour le champ "input"
     const inputParts = contents.flatMap((c) => c.parts);
     const aiRes = await fetch(url, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
         "x-goog-api-key": apiKey,
+        "Api-Revision": "2026-05-20",
       },
       body: JSON.stringify({
         model: "gemini-4-hydrogen",
-        config: {
-          systemInstruction: system,
-          temperature: 0.1,
-          maxOutputTokens: 1200,
-        },
+        system_instruction: system,
         input: inputParts,
+        generation_config: { max_output_tokens: 1200 },
       }),
     });
     if (!aiRes.ok) {
@@ -153,11 +150,15 @@ export async function runGenerate({ images, context, mode, currentResult, chatHi
     try {
       const aiRes = await callGemini();
       const data = await aiRes.json();
-      console.log("[Gemini] response keys:", JSON.stringify(Object.keys(data)), JSON.stringify(data).slice(0, 300));
-      const text =
-        data.output ??
-        data.candidates?.[0]?.content?.parts?.[0]?.text ??
-        "";
+      console.log("[Gemini] response:", JSON.stringify(data).slice(0, 400));
+      // La réponse est dans steps[].content[] pour l'API interactions
+      let text = "";
+      for (const step of (data.steps || [])) {
+        for (const part of (step.content || [])) {
+          if (part.type === "text" && part.text) { text = part.text; break; }
+        }
+        if (text) break;
+      }
       const parsed = JSON.parse(text.replace(/```json|```/g, "").trim());
       return { status: 200, body: parsed };
     } catch (err) {
