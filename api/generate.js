@@ -14,6 +14,6 @@ export default async function handler(req, res) {
     return;
   }
 
-  const { status, body } = await runGenerate(req.body || {}, process.env.GEMINI_API_KEY);
+  const { status, body } = await runGenerate(req.body || {}, process.env.GEMINI_API_KEY, process.env.ANTHROPIC_API_KEY);
   res.status(status).json(body);
 }

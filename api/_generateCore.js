@@ -96,30 +96,12 @@ async function buildGeminiParts(images, context) {
 }
 
 // Retourne { status, body } — agnostique du framework HTTP (Vercel ou middleware Vite dev).
-export async function runGenerate({ images, context, mode, currentResult, chatHistory, userName, calibrationNote, userPrefs }, apiKey) {
-  if (!apiKey) {
-    return { status: 500, body: { error: "GEMINI_API_KEY non configurée" } };
+export async function runGenerate({ images, context, mode, currentResult, chatHistory, userName, calibrationNote, userPrefs }, geminiKey, anthropicKey) {
+  if (!geminiKey && !anthropicKey) {
+    return { status: 500, body: { error: "Aucune clé API configurée" } };
   }
   if (!Array.isArray(images) || images.length === 0) {
     return { status: 400, body: { error: "images requis" } };
-  }
-
-  const firstParts = await buildGeminiParts(images, context);
-
-  // Gemini utilise "model" au lieu de "assistant" pour les tours IA
-  let contents;
-  if (mode === "refine") {
-    const history = (chatHistory || []).map((m) => ({
-      role: m.role === "assistant" ? "model" : "user",
-      parts: [{ text: typeof m.content === "string" ? m.content : JSON.stringify(m.content) }],
-    }));
-    contents = [
-      { role: "user", parts: firstParts },
-      { role: "model", parts: [{ text: JSON.stringify(currentResult) }] },
-      ...history,
-    ];
-  } else {
-    contents = [{ role: "user", parts: firstParts }];
   }
 
   const system =
@@ -128,58 +110,112 @@ export async function runGenerate({ images, context, mode, currentResult, chatHi
       ? "\n\nOn va te demander de corriger une annonce existante. Tu DOIS renvoyer le JSON COMPLET avec TOUS les champs (titre, description_vinted, hashtags, description_lbc, prix_recommande, prix_note, categorie), même ceux que tu ne modifies pas — recopie-les tels quels depuis le message précédent. Ne renvoie JAMAIS un JSON partiel. Ajoute aussi un champ \"message_chat\" : une courte phrase naturelle et conversationnelle expliquant précisément ce que tu viens de changer (comme dans un échange normal), pas un simple \"fait\"."
       : "");
 
-  const callGemini = async (model = "gemini-helium") => {
-    const url = "https://generativelanguage.googleapis.com/v1beta/interactions";
-    const inputParts = contents.flatMap((c) => c.parts);
-    const aiRes = await fetch(url, {
+  // ── GEMINI ──────────────────────────────────────────────────────────────
+  const tryGemini = async () => {
+    if (!geminiKey) throw Object.assign(new Error("Pas de clé Gemini"), { status: 0 });
+    const parts = await buildGeminiParts(images, context);
+    let inputParts = parts;
+    if (mode === "refine") {
+      const history = (chatHistory || []).map((m) => ({
+        type: "text",
+        text: (m.role === "assistant" ? "[Assistant] " : "[User] ") + (typeof m.content === "string" ? m.content : JSON.stringify(m.content)),
+      }));
+      inputParts = [
+        ...parts,
+        { type: "text", text: "[Annonce actuelle] " + JSON.stringify(currentResult) },
+        ...history,
+      ];
+    }
+    const MODELS = ["gemini-helium", "gemini-4-hydrogen"];
+    let lastErr;
+    for (let attempt = 0; attempt < MODELS.length; attempt++) {
+      try {
+        const aiRes = await fetch("https://generativelanguage.googleapis.com/v1beta/interactions", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "x-goog-api-key": geminiKey, "Api-Revision": "2026-05-20" },
+          body: JSON.stringify({
+            model: MODELS[attempt],
+            system_instruction: system,
+            input: inputParts,
+            generation_config: { max_output_tokens: 8000, thinking_level: "minimal" },
+          }),
+        });
+        if (!aiRes.ok) {
+          const errText = await aiRes.text();
+          console.error("[Gemini] status:", aiRes.status, "body:", errText);
+          const err = Object.assign(new Error("Gemini error"), { status: aiRes.status, detail: errText });
+          throw err;
+        }
+        const data = await aiRes.json();
+        let text = "";
+        for (const step of (data.steps || [])) {
+          for (const part of (step.content || [])) {
+            if (part.type === "text" && part.text) { text = part.text; break; }
+          }
+          if (text) break;
+        }
+        return JSON.parse(text.replace(/```json|```/g, "").trim());
+      } catch (err) {
+        lastErr = err;
+        if ([429, 503].includes(err.status) && attempt < MODELS.length - 1) {
+          await new Promise((r) => setTimeout(r, err.status === 429 ? 5000 : 800));
+          continue;
+        }
+        throw err;
+      }
+    }
+    throw lastErr;
+  };
+
+  // ── ANTHROPIC ────────────────────────────────────────────────────────────
+  const tryAnthropic = async () => {
+    if (!anthropicKey) throw Object.assign(new Error("Pas de clé Anthropic"), { status: 0 });
+    const userContent = [];
+    for (const img of images) {
+      if (img.url) {
+        const res = await fetch(img.url);
+        const buf = await res.arrayBuffer();
+        userContent.push({ type: "image", source: { type: "base64", media_type: res.headers.get("content-type")?.split(";")[0] || "image/jpeg", data: Buffer.from(buf).toString("base64") } });
+      } else {
+        userContent.push({ type: "image", source: { type: "base64", media_type: img.type, data: img.data } });
+      }
+    }
+    userContent.push({ type: "text", text: "Génère une annonce." + (context ? " Infos : " + context : "") });
+    const messages = mode === "refine"
+      ? [
+          { role: "user", content: userContent },
+          { role: "assistant", content: JSON.stringify(currentResult) },
+          ...((chatHistory || []).map((m) => ({ role: m.role === "assistant" ? "assistant" : "user", content: typeof m.content === "string" ? m.content : JSON.stringify(m.content) }))),
+        ]
+      : [{ role: "user", content: userContent }];
+    const aiRes = await fetch("https://api.anthropic.com/v1/messages", {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "x-goog-api-key": apiKey,
-        "Api-Revision": "2026-05-20",
-      },
-      body: JSON.stringify({
-        model,
-        system_instruction: system,
-        input: inputParts,
-        generation_config: { max_output_tokens: 8000, thinking_level: "minimal" },
-      }),
+      headers: { "Content-Type": "application/json", "x-api-key": anthropicKey, "anthropic-version": "2023-06-01" },
+      body: JSON.stringify({ model: "claude-haiku-4-5", max_tokens: 1200, system, messages }),
     });
     if (!aiRes.ok) {
       const errText = await aiRes.text();
-      console.error("[Gemini] status:", aiRes.status, "body:", errText);
-      const err = new Error("Erreur API Gemini");
-      err.status = aiRes.status;
-      err.detail = errText;
-      throw err;
+      console.error("[Anthropic] status:", aiRes.status, "body:", errText);
+      throw Object.assign(new Error("Anthropic error"), { status: aiRes.status, detail: errText });
     }
-    return aiRes;
+    const data = await aiRes.json();
+    const text = data.content?.[0]?.text || "";
+    return JSON.parse(text.replace(/```json|```/g, "").trim());
   };
 
-  const RETRYABLE_STATUSES = [429, 503];
-  const MODELS = ["gemini-helium", "gemini-4-hydrogen"];
+  // ── FALLBACK AUTOMATIQUE ─────────────────────────────────────────────────
+  const QUOTA_ERRORS = [429, 503];
   let lastErr;
-  for (let attempt = 0; attempt < 3; attempt++) {
-    const model = MODELS[Math.min(attempt, MODELS.length - 1)];
+  const providers = geminiKey ? ["gemini", "anthropic"] : ["anthropic", "gemini"];
+  for (const provider of providers) {
     try {
-      const aiRes = await callGemini(model);
-      const data = await aiRes.json();
-      console.log("[Gemini] response:", JSON.stringify(data).slice(0, 400));
-      // La réponse est dans steps[].content[] pour l'API interactions
-      let text = "";
-      for (const step of (data.steps || [])) {
-        for (const part of (step.content || [])) {
-          if (part.type === "text" && part.text) { text = part.text; break; }
-        }
-        if (text) break;
-      }
-      const parsed = JSON.parse(text.replace(/```json|```/g, "").trim());
+      const parsed = provider === "gemini" ? await tryGemini() : await tryAnthropic();
+      console.log(`[AI] succès via ${provider}`);
       return { status: 200, body: parsed };
     } catch (err) {
       lastErr = err;
-      if (RETRYABLE_STATUSES.includes(err.status) && attempt < 2) {
-        const delay = err.status === 429 ? 15000 : 800 * (attempt + 1);
-        await new Promise((r) => setTimeout(r, delay));
+      if (QUOTA_ERRORS.includes(err.status)) {
+        console.warn(`[AI] ${provider} quota atteint, bascule sur l'autre provider`);
         continue;
       }
       break;
@@ -193,5 +229,5 @@ export async function runGenerate({ images, context, mode, currentResult, chatHi
   } catch {
     // detail n'était pas du JSON, on le garde tel quel
   }
-  return { status: 502, body: { error: "Erreur API Gemini", detail } };
+  return { status: 502, body: { error: "Erreur de génération", detail } };
 }
