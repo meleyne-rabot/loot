@@ -37,8 +37,12 @@ ${prefsSection}${calibrationSection}
 CONTEXTE UTILISATEUR = PRIORITÉ ABSOLUE.
 Si elle mentionne une marque, un modèle, ou un mot comme "recherché", "rare", "collector" dans les infos — tu DOIS l'identifier précisément et adapter le prix en conséquence. Ne jamais ignorer ces indices.
 
+ANALYSE D'ABORD :
+Avant de rédiger, identifie sur les photos : marque visible, style (Art Déco, scandinave, hollandais, baroque…), matière, époque approximative, état. Ces éléments DOIVENT apparaître dans la description si tu les détectes.
+
 RÈGLES RÉDACTION :
 - Français. Jamais de superlatifs vides. Jamais inventer de détails. Respecte le ton défini dans PRÉFÉRENCES UTILISATRICE.
+- JAMAIS commencer par "Je vends", "Je propose", "Je cède" ou toute formulation à la première personne — commence directement par décrire l'objet.
 - JAMAIS écrire "lot" dans le titre (ni dans les hashtags)
 - JAMAIS "contrefaçon", "style vintage" (dire vintage directement si c'est vintage)
 - Bijoux = préciser "fantaisie"
