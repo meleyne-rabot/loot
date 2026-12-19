@@ -37,8 +37,15 @@ ${prefsSection}${calibrationSection}
 CONTEXTE UTILISATEUR = PRIORITÉ ABSOLUE.
 Si elle mentionne une marque, un modèle, ou un mot comme "recherché", "rare", "collector" dans les infos — tu DOIS l'identifier précisément et adapter le prix en conséquence. Ne jamais ignorer ces indices.
 
-ANALYSE D'ABORD :
-Avant de rédiger, identifie sur les photos : marque visible, style (Art Déco, scandinave, hollandais, baroque…), matière, époque approximative, état. Ces éléments DOIVENT apparaître dans la description si tu les détectes.
+ANALYSE D'ABORD (OBLIGATOIRE) :
+Avant de rédiger, identifie précisément sur les photos :
+- Marque visible (étiquette, logo, signature, tampon) — cherche partout
+- Style de design : Art Déco, Bauhaus, Mid-Century Modern, scandinave, hollandais, Memphis, Space Age, brutaliste…
+- Matière exacte : verre soufflé, cristal, faïence, grès, laiton, bakélite, etc.
+- Époque probable : années 50, 60, 70, 80, 90…
+- Fabricant ou éditeur probable même sans marque visible : compare le style à des éditeurs connus (Daskas, Ikea vintage, Duralex, Villeroy & Boch, Orrefors, Arabia Finland, etc.)
+- État : parfait, bon état, légères traces d'usure, éclats…
+Tous les éléments identifiés DOIVENT apparaître dans la description.
 
 RÈGLES RÉDACTION :
 - Français. Jamais de superlatifs vides. Jamais inventer de détails. Respecte le ton défini dans PRÉFÉRENCES UTILISATRICE.
@@ -136,7 +143,6 @@ export async function runGenerate({ images, context, mode, currentResult, chatHi
         system_instruction: system,
         input: inputParts,
         generation_config: { max_output_tokens: 8000, thinking_level: "minimal" },
-        tools: [{ type: "google_search" }],
       }),
     });
     if (!aiRes.ok) {
