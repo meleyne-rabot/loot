@@ -216,8 +216,9 @@ function buildDailyExpenses(items, days = 7, weekOffset = 0) {
   return slots;
 }
 
-function buildWeeklyExpenses(items, numWeeks = 13) {
+function buildWeeklyExpenses(items, numWeeks = 8, weekOffset = 0) {
   const today = new Date();
+  today.setDate(today.getDate() - weekOffset * numWeeks);
   const dow = (today.getDay() + 6) % 7;
   const slots = Array.from({ length: numWeeks }, (_, i) => {
     const start = new Date(today);
@@ -248,7 +249,7 @@ function buildMonthlyExpenses(items, numMonths = 6, monthOffset = 0) {
 }
 
 function buildExpensesSlots(items, period, weekOffset = 0, monthOffset = 0) {
-  if (period.type === "week") return buildWeeklyExpenses(items, period.count);
+  if (period.type === "week") return buildWeeklyExpenses(items, period.count, weekOffset);
   if (period.type === "month") return buildMonthlyExpenses(items, period.count, monthOffset);
   return buildDailyExpenses(items, period.count, weekOffset);
 }
@@ -256,9 +257,8 @@ function buildExpensesSlots(items, period, weekOffset = 0, monthOffset = 0) {
 const AMBER = "#E0912F", AMBER_DK = "#B0651B";
 
 function buildStockSlots(items, period, weekOffset = 0, monthOffset = 0) {
-  // Même structure que buildExpensesSlots mais accumule prixAffiche (valeur stock ajouté)
   if (period.type === "week") {
-    const slots = buildWeeklyExpenses(items, period.count).map(s => ({ ...s, valeur: 0 }));
+    const slots = buildWeeklyExpenses(items, period.count, weekOffset).map(s => ({ ...s, valeur: 0 }));
     for (const it of items) {
       const d = (it.createdAt || "").slice(0, 10);
       if (d) { const sl = slots.find(s => d >= s.start && d <= s.end); if (sl) sl.valeur += parseFloat(it.prixAffiche) || 0; }
@@ -290,6 +290,7 @@ function PeriodBarChart({ items, getValue, color, gradientTop, emptyColor, title
 
   const period = PERIODS[periodIdx];
   const is7j = period.type === "day";
+  const isWeek = period.type === "week";
   const isMonth = period.type === "month";
   const currentWeekNum = is7j ? isoWeek(new Date(Date.now() - weekOffset * 7 * 86400000)) : null;
   const slots = getValue === "depenses"
@@ -313,10 +314,10 @@ function PeriodBarChart({ items, getValue, color, gradientTop, emptyColor, title
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 2 }}>
         <span className="psection-label">{title} · {period.label}{is7j ? ` · S${currentWeekNum}` : ""}</span>
         <div style={{ display: "flex", gap: 4 }}>
-          {(is7j || isMonth) && (
+          {(is7j || isWeek || isMonth) && (
             <>
-              <button onClick={() => is7j ? setWeekOffset(o => o + 1) : setMonthOffset(o => o + 1)} style={{ padding: "3px 8px", borderRadius: 20, border: `1.5px solid ${C.border}`, background: "#fff", color: C.muted2, fontSize: 12, cursor: "pointer" }}>‹</button>
-              <button onClick={() => is7j ? setWeekOffset(o => Math.max(0, o - 1)) : setMonthOffset(o => Math.max(0, o - 1))} disabled={is7j ? weekOffset === 0 : monthOffset === 0} style={{ padding: "3px 8px", borderRadius: 20, border: `1.5px solid ${(is7j ? weekOffset : monthOffset) === 0 ? C.divider : C.border}`, background: "#fff", color: (is7j ? weekOffset : monthOffset) === 0 ? C.divider : C.muted2, fontSize: 12, cursor: (is7j ? weekOffset : monthOffset) === 0 ? "default" : "pointer" }}>›</button>
+              <button onClick={() => isMonth ? setMonthOffset(o => o + 1) : setWeekOffset(o => o + 1)} style={{ padding: "3px 8px", borderRadius: 20, border: `1.5px solid ${C.border}`, background: "#fff", color: C.muted2, fontSize: 12, cursor: "pointer" }}>‹</button>
+              <button onClick={() => isMonth ? setMonthOffset(o => Math.max(0, o - 1)) : setWeekOffset(o => Math.max(0, o - 1))} disabled={isMonth ? monthOffset === 0 : weekOffset === 0} style={{ padding: "3px 8px", borderRadius: 20, border: `1.5px solid ${(isMonth ? monthOffset : weekOffset) === 0 ? C.divider : C.border}`, background: "#fff", color: (isMonth ? monthOffset : weekOffset) === 0 ? C.divider : C.muted2, fontSize: 12, cursor: (isMonth ? monthOffset : weekOffset) === 0 ? "default" : "pointer" }}>›</button>
             </>
           )}
           {PERIODS.map((p, i) => (
@@ -340,8 +341,8 @@ function PeriodBarChart({ items, getValue, color, gradientTop, emptyColor, title
           if (touchStartX.current === null) return;
           const dx = e.changedTouches[0].clientX - touchStartX.current;
           if (Math.abs(dx) > 40) {
-            if (is7j) { if (dx < 0) setWeekOffset(o => o + 1); else if (weekOffset > 0) setWeekOffset(o => o - 1); }
-            else if (isMonth) { if (dx < 0) setMonthOffset(o => o + 1); else if (monthOffset > 0) setMonthOffset(o => o - 1); }
+            if (isMonth) { if (dx < 0) setMonthOffset(o => o + 1); else if (monthOffset > 0) setMonthOffset(o => o - 1); }
+            else { if (dx < 0) setWeekOffset(o => o + 1); else if (weekOffset > 0) setWeekOffset(o => o - 1); }
           }
           touchStartX.current = null;
         }}>
