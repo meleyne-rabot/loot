@@ -105,8 +105,9 @@ function isoWeek(date) {
   return 1 + Math.round(((d - w1) / 86400000 - 3 + (w1.getDay() + 6) % 7) / 7);
 }
 
-function buildWeeklyActivity(items, numWeeks = 13) {
+function buildWeeklyActivity(items, numWeeks = 8, weekOffset = 0) {
   const today = new Date();
+  today.setDate(today.getDate() - weekOffset * numWeeks);
   const dow = (today.getDay() + 6) % 7; // 0 = lundi
   const slots = Array.from({ length: numWeeks }, (_, i) => {
     const start = new Date(today);
@@ -194,7 +195,7 @@ const VIOLET = '#6C63F0', VIOLET_DK = '#4A42C7';
 
 const PERIODS = [
   { label: "7 j",     type: "day",   count: 7  },
-  { label: "Semaine", type: "week",  count: 13 },
+  { label: "Semaine", type: "week",  count: 8  },
   { label: "Mois",    type: "month", count: 6  },
 ];
 
@@ -389,13 +390,16 @@ function ActivityChart({ items }) {
 
   const period = PERIODS[periodIdx];
   const is7j = period.type === "day";
+  const isWeek = period.type === "week";
   const isMonth = period.type === "month";
 
   const slots = is7j
     ? buildDailyActivity(items, 7, weekOffset)
+    : isWeek
+    ? buildWeeklyActivity(items, period.count, weekOffset)
     : buildSlots(items, period, monthOffset);
 
-  const currentWeekNum = is7j ? isoWeek(new Date(Date.now() - weekOffset * 7 * 86400000)) : null;
+  const currentWeekNum = (is7j || isWeek) ? isoWeek(new Date(Date.now() - weekOffset * 7 * 86400000 - (isWeek ? (period.count - 1) * 7 * 86400000 / 2 : 0))) : null;
 
   const handlePeriodChange = (i) => { setPeriodIdx(i); setWeekOffset(0); setMonthOffset(0); };
 
@@ -423,10 +427,10 @@ function ActivityChart({ items }) {
           Gains nets · {period.label}{is7j ? ` · S${currentWeekNum}` : ""}
         </span>
         <div style={{ display: "flex", gap: 4 }}>
-          {(is7j || isMonth) && (
+          {(is7j || isWeek || isMonth) && (
             <>
-              <button onClick={() => is7j ? setWeekOffset(o => o + 1) : setMonthOffset(o => o + 1)} style={{ padding: "3px 8px", borderRadius: 20, border: `1.5px solid ${C.border}`, background: "#fff", color: C.muted2, fontSize: 12, cursor: "pointer" }}>‹</button>
-              <button onClick={() => is7j ? setWeekOffset(o => Math.max(0, o - 1)) : setMonthOffset(o => Math.max(0, o - 1))} disabled={is7j ? weekOffset === 0 : monthOffset === 0} style={{ padding: "3px 8px", borderRadius: 20, border: `1.5px solid ${(is7j ? weekOffset : monthOffset) === 0 ? C.divider : C.border}`, background: "#fff", color: (is7j ? weekOffset : monthOffset) === 0 ? C.divider : C.muted2, fontSize: 12, cursor: (is7j ? weekOffset : monthOffset) === 0 ? "default" : "pointer" }}>›</button>
+              <button onClick={() => isMonth ? setMonthOffset(o => o + 1) : setWeekOffset(o => o + 1)} style={{ padding: "3px 8px", borderRadius: 20, border: `1.5px solid ${C.border}`, background: "#fff", color: C.muted2, fontSize: 12, cursor: "pointer" }}>‹</button>
+              <button onClick={() => isMonth ? setMonthOffset(o => Math.max(0, o - 1)) : setWeekOffset(o => Math.max(0, o - 1))} disabled={isMonth ? monthOffset === 0 : weekOffset === 0} style={{ padding: "3px 8px", borderRadius: 20, border: `1.5px solid ${(isMonth ? monthOffset : weekOffset) === 0 ? C.divider : C.border}`, background: "#fff", color: (isMonth ? monthOffset : weekOffset) === 0 ? C.divider : C.muted2, fontSize: 12, cursor: (isMonth ? monthOffset : weekOffset) === 0 ? "default" : "pointer" }}>›</button>
             </>
           )}
           {PERIODS.map((p, i) => (
@@ -450,8 +454,8 @@ function ActivityChart({ items }) {
           if (touchStartX.current === null) return;
           const dx = e.changedTouches[0].clientX - touchStartX.current;
           if (Math.abs(dx) > 40) {
-            if (is7j) { if (dx < 0) setWeekOffset(o => o + 1); else if (weekOffset > 0) setWeekOffset(o => o - 1); }
-            else if (isMonth) { if (dx < 0) setMonthOffset(o => o + 1); else if (monthOffset > 0) setMonthOffset(o => o - 1); }
+            if (isMonth) { if (dx < 0) setMonthOffset(o => o + 1); else if (monthOffset > 0) setMonthOffset(o => o - 1); }
+            else { if (dx < 0) setWeekOffset(o => o + 1); else if (weekOffset > 0) setWeekOffset(o => o - 1); }
           }
           touchStartX.current = null;
         }}>
