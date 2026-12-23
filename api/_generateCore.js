@@ -137,7 +137,9 @@ export async function runGenerate({ images, context, mode, currentResult, chatHi
             model: MODELS[attempt],
             system_instruction: system,
             input: inputParts,
-            generation_config: { max_output_tokens: 8000, thinking_level: "minimal" },
+            generation_config: MODELS[attempt] === "gemini-helium"
+                ? { max_output_tokens: 8000, thinking_level: "minimal" }
+                : { max_output_tokens: 8000 },
           }),
         });
         if (!aiRes.ok) {
